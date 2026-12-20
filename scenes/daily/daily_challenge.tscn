@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/daily/daily_challenge.gd" id="1_daily_challenge"]
+
+[node name="DailyChallenge" type="Node"]
+script = ExtResource("1_daily_challenge")

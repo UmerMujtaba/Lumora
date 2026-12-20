@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Android build template and builds (re-created by "Install Android Build Template")
+android/build/
+build/
+
+# Signing keys: never commit these
+*.keystore
+*.jks
+
+# macOS
+.DS_Store
