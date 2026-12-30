@@ -5,7 +5,7 @@ extends Node
 ## pillars; when every crystal is awake at once the portal opens.
 ##
 ## No fail state: Undo is free and unlimited. Stars are for skill:
-## reach the portal, do it within the move goal (the true minimum, worked out
+## reach the portal, do it within the move goal (the best route, plus spare moves, worked out
 ## by tools/level_tool.py), and find the hidden shard that only a clever beam
 ## reveals. Levels 1-3 teach with tips; after that there is no guidance unless
 ## the player asks for a hint.

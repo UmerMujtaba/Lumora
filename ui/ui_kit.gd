@@ -458,6 +458,62 @@ static func set_dots(row: HBoxContainer, active: int, done_color := Palette.with
 
 ## Makes a whole panel tappable: adds an invisible full-size button on top,
 ## plus the shared press feedback. Returns the button.
+## Makes a ScrollContainer scroll by dragging anywhere on its content, cards
+## and buttons included. Godot gives a press to the button under the finger and
+## stops it there, so lists full of cards (Shop skins and lights) barely
+## scrolled. Here every control inside lets the drag through to the list, and
+## a press that turns into a scroll (finger moved more than DRAG_SLOP) is not
+## treated as a tap. Content added later is handled too.
+const DRAG_SLOP := 12.0
+
+
+static func scroll_friendly(scroll: ScrollContainer) -> void:
+	scroll.scroll_deadzone = int(DRAG_SLOP)
+	var on_added := func(n: Node) -> void:
+		if n is Control and scroll.is_ancestor_of(n):
+			_let_drag_through(n as Control)
+	scroll.tree_entered.connect(func() -> void:
+		for n in scroll.find_children("*", "Control", true, false):
+			_let_drag_through(n as Control)
+		if not scroll.get_tree().node_added.is_connected(on_added):
+			scroll.get_tree().node_added.connect(on_added))
+	scroll.tree_exiting.connect(func() -> void:
+		if scroll.get_tree().node_added.is_connected(on_added):
+			scroll.get_tree().node_added.disconnect(on_added))
+
+
+static func _let_drag_through(c: Control) -> void:
+	if c is ScrollBar or c.has_meta("_drag_ok"):
+		return
+	c.set_meta("_drag_ok", true)
+	if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+	if c is BaseButton:
+		var b := c as BaseButton
+		b.gui_input.connect(_guard_drag.bind(b))
+
+
+## Cancels a button's tap when the finger moved: the press was a scroll.
+static func _guard_drag(event: InputEvent, b: BaseButton) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var mb := event as InputEventMouseButton
+		if mb.pressed:
+			b.set_meta("_down_at", mb.global_position)
+			b.set_meta("_dragged", false)
+		elif bool(b.get_meta("_dragged", false)):
+			# Swallow the release so the button doesn't fire, and reset its look.
+			b.get_viewport().set_input_as_handled()
+			var was := b.disabled
+			b.disabled = true
+			b.set_deferred("disabled", was)
+			b.set_meta("_dragged", false)
+	elif event is InputEventMouseMotion and b.has_meta("_down_at"):
+		var mm := event as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT \
+				and mm.global_position.distance_to(b.get_meta("_down_at")) > DRAG_SLOP:
+			b.set_meta("_dragged", true)
+
+
 static func make_tappable(p: Control, on_tap: Callable, accessible_name := "", sound := "tap") -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "TextButton"

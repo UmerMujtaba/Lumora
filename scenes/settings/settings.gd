@@ -45,6 +45,7 @@ func _build_ui() -> void:
 	safe.add_child(outer)
 	outer.add_child(UIKit.header("Settings", func() -> void: Router.go(HOME)))
 	var scroll := ScrollContainer.new()
+	UIKit.scroll_friendly(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(scroll)

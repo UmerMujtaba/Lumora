@@ -212,7 +212,8 @@ func _video_coins_row() -> Control:
 	var left := GameState.video_coins_left()
 	var row := _row_card("coin", "%d free coins" % GameState.VIDEO_COINS, "Watch a short video · %d left today" % left, "FREE")
 	var b := UIKit.button("Watch", "PrimaryButton", "play", 44, "select")
-	b.custom_minimum_size = Vector2(110, 44)
+	b.custom_minimum_size = Vector2(96, 44)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = left <= 0 or not Ads.is_rewarded_ready()
 	b.pressed.connect(func() -> void:
 		if not Ads.show_rewarded("shop_coins"):
@@ -239,7 +240,8 @@ func _pack_row(id: String) -> Control:
 	var sub := String(info.get("desc", "Paid with Google Play"))
 	var row := _row_card(icon_name, String(info["name"]), sub, String(info.get("tag", "")))
 	var b := UIKit.button(Billing.price(id), "PrimaryButton", "", 44, "tap")
-	b.custom_minimum_size = Vector2(110, 44)
+	b.custom_minimum_size = Vector2(96, 44)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = not Billing.is_available() or (id == "glowmend_starter" and GameState.no_ads)
 	if id == "glowmend_starter" and GameState.no_ads:
 		b.text = "Owned"
@@ -256,21 +258,28 @@ func _row_card(icon_name: String, title: String, sub: String, tag: String) -> Pa
 	var ic := UIKit.icon_rect(icon_name, 34, Color.WHITE if icon_name != "gift" else Palette.GOLD)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(ic)
+	# The text column takes whatever width is left and never pushes the row
+	# wider than the screen: the tag sits on its own line above the title, the
+	# title shortens with "…" and the description wraps.
 	var tcol := UIKit.vbox(2)
 	tcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tcol.custom_minimum_size.x = 0
 	tcol.alignment = BoxContainer.ALIGNMENT_CENTER
-	var trow := UIKit.hbox(6)
-	trow.add_child(UIKit.label(title, 15, "TitleLabel"))
 	if tag != "":
 		var tp := PanelContainer.new()
 		tp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		tp.add_theme_stylebox_override("panel", UIKit.margins(UIKit.box(Palette.GOLD, 8), 6, 1))
 		tp.add_child(UIKit.label(tag, 9, "CapsLabel", Color(0.165, 0.122, 0.020)))
-		trow.add_child(tp)
-	tcol.add_child(trow)
+		tcol.add_child(tp)
+	var tl := UIKit.label(title, 15, "TitleLabel")
+	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tcol.add_child(tl)
 	var s := UIKit.label(sub, 12, "MutedLabel")
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	s.custom_minimum_size.x = 60
 	tcol.add_child(s)
 	row.add_child(tcol)
 	card.set_meta("row", row)
@@ -358,6 +367,7 @@ func _build_ui() -> void:
 	col.add_child(tabs)
 
 	var scroll := ScrollContainer.new()
+	UIKit.scroll_friendly(scroll)
 	_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -378,7 +388,8 @@ func _build_ui() -> void:
 	var sb := UIKit.margins(UIKit.glass_box(20, Palette.with_alpha(Palette.GOLD, 0.55)), 12, 10)
 	_no_ads_card.add_theme_stylebox_override("panel", sb)
 	_no_ads_btn = UIKit.button(Billing.price("glowmend_no_ads"), "PrimaryButton", "", 44, "tap")
-	_no_ads_btn.custom_minimum_size = Vector2(110, 44)
+	_no_ads_btn.custom_minimum_size = Vector2(96, 44)
+	_no_ads_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_no_ads_btn.disabled = not Billing.is_available()
 	_no_ads_btn.pressed.connect(_ask_buy_real.bind("glowmend_no_ads"))
 	_no_ads_card.get_meta("row").add_child(_no_ads_btn)

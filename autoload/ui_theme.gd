@@ -50,6 +50,40 @@ func _halo(t: Theme, type: String) -> void:
 	t.set_constant("shadow_outline_size", type, 4)
 
 
+## Slim, rounded scrollbars in the app's colours: an almost invisible track
+## and a soft lavender pill that turns cyan while dragged. No arrow buttons.
+func _scrollbars(t: Theme) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = Palette.with_alpha(Palette.CLOUD, 0.05)
+	track.set_corner_radius_all(3)
+	track.content_margin_left = 3
+	track.content_margin_right = 3
+	var pill := func(c: Color) -> StyleBoxFlat:
+		var g := StyleBoxFlat.new()
+		g.bg_color = c
+		g.set_corner_radius_all(3)
+		g.content_margin_left = 3
+		g.content_margin_right = 3
+		g.content_margin_top = 14   # a short bar never shrinks to a dot
+		g.content_margin_bottom = 14
+		return g
+	var empty := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))
+	for type in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", type, track)
+		t.set_stylebox("scroll_focus", type, track)
+		t.set_stylebox("grabber", type, pill.call(Palette.with_alpha(Palette.LAVENDER, 0.45)))
+		t.set_stylebox("grabber_highlight", type, pill.call(Palette.with_alpha(Palette.LAVENDER, 0.7)))
+		t.set_stylebox("grabber_pressed", type, pill.call(Palette.with_alpha(Palette.CYAN, 0.85)))
+		for ic in ["increment", "increment_highlight", "increment_pressed",
+				"decrement", "decrement_highlight", "decrement_pressed"]:
+			t.set_icon(ic, type, empty)
+	# Room between the content and the bar, so cards never touch it.
+	var sc := StyleBoxEmpty.new()
+	t.set_stylebox("panel", "ScrollContainer", sc)
+	t.set_constant("scrollbar_h_separation", "ScrollContainer", 6)
+	t.set_constant("scrollbar_v_separation", "ScrollContainer", 6)
+
+
 func _build() -> Theme:
 	var t := Theme.new()
 	t.default_font = body_font
@@ -171,6 +205,7 @@ func _build() -> Theme:
 	for type in ["GhostButton", "TextButton", "NavButton", "SecondaryButton"]:
 		if t.is_type_variation(type, "Button"):
 			_halo(t, type)
+	_scrollbars(t)
 	return t
 
 

@@ -274,6 +274,7 @@ func _build_ui() -> void:
 	col.add_child(prog)
 
 	_scroll = ScrollContainer.new()
+	UIKit.scroll_friendly(_scroll)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
