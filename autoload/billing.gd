@@ -40,6 +40,7 @@ var _client: Object = null
 var _ready_to_buy := false
 var _prices := {}
 var _known := {}      # product IDs Google Play has confirmed exist
+var _restoring := false   # the player pressed Restore and is waiting for an answer
 
 
 func _ready() -> void:
@@ -99,6 +100,7 @@ func restore() -> void:
 	if not _ready_to_buy:
 		purchase_finished.emit("", false, "The store isn't ready. Check your connection and try again.")
 		return
+	_restoring = true
 	_client.call("query_purchases", _inapp_type())
 
 
@@ -168,24 +170,32 @@ func _on_purchases(response: Dictionary) -> void:
 	if code != RESPONSE_OK:
 		purchase_finished.emit("", false, "Google Play said no (code %d). Try again later." % code)
 		return
+	var found := false
 	for p in response.get("purchases", []):
-		_handle(p as Dictionary)
+		if _handle(p as Dictionary):
+			found = true
+	if _restoring and not found:
+		purchase_finished.emit("", true, "Nothing to restore on this Google account.")
+	_restoring = false
 
 
-func _handle(p: Dictionary) -> void:
+## Returns true if the purchase is one of ours and is complete.
+func _handle(p: Dictionary) -> bool:
 	var token := String(p.get("purchase_token", ""))
 	var ids: Array = p.get("product_ids", [])
 	var state := int(p.get("purchase_state", 0))
 	if state == STATE_PENDING:
 		purchase_finished.emit(String(ids[0]) if not ids.is_empty() else "", false,
 			"Payment pending. It will arrive once Google Play confirms it.")
-		return
+		return false
 	if state != STATE_PURCHASED:
-		return
+		return false
+	var ours := false
 	for id in ids:
 		var product := String(id)
 		if not PRODUCTS.has(product):
 			continue
+		ours = true
 		var consumable: bool = PRODUCTS[product]["kind"] == "consumable"
 		# Grant each purchase once, even if Google Play reports it again.
 		if not GameState.granted_tokens.has(token) or not consumable:
@@ -198,6 +208,7 @@ func _handle(p: Dictionary) -> void:
 			_client.call("consume_purchase", token)
 		elif not bool(p.get("is_acknowledged", false)):
 			_client.call("acknowledge_purchase", token)
+	return ours
 
 
 func _grant(product: String) -> void:

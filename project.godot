@@ -8,11 +8,15 @@
 
 config_version=5
 
+[admob]
+
+general/android/app_id="ca-app-pub-3102383147900860~8118862156"
+
 [application]
 
 config/name="Glowmend"
 config/description="Bring the Light Back."
-config/version="0.1.0"
+config/version="1.0.0"
 run/main_scene="res://scenes/boot/splash.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")

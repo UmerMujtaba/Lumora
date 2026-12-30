@@ -69,11 +69,10 @@ Save file location on Mac: `~/Library/Application Support/Godot/app_userdata/Glo
    Godot creates a **debug keystore** for you.
 4. **Export templates**: Editor → Manage Export Templates → **Download and Install**.
 
-### 3.2 Your package name (do this before Firebase/AdMob)
+### 3.2 Your package name
 
-Project → Export → **Android** preset (already included) → *Package → Unique Name*.
-Change `com.yourstudio.glowmend` to your own reverse-domain ID, e.g. `com.softsstudio.glowmend`.
-**You cannot change it after publishing**, and Firebase and AdMob must use the same one.
+The package name is **`com.terniqsystem.glowmend`** (set in both Android presets).
+**It can never change after the first upload**, and AdMob and Play Console use the same one.
 
 ### 3.3 Run on your phone
 
@@ -81,23 +80,39 @@ Change `com.yourstudio.glowmend` to your own reverse-domain ID, e.g. `com.softss
 2. Plug in the phone, accept the "Allow USB debugging" prompt.
 3. In Godot, click the **Android icon** next to ▶ (Remote Deploy). The game installs and starts.
    Or: Project → Export → Android → **Export Project** → `build/glowmend-debug.apk`, then
-   `~/Library/Android/sdk/platform-tools/adb install -r ~/Lumora/build/glowmend-debug.apk`.
+   `~/Library/Android/sdk/platform-tools/adb install -r ~/Desktop/Glowmend/build/glowmend-debug.apk`.
 
 **Haptics:** the puzzles buzz gently when a mirror turns or a crystal wakes. That needs the
 **Vibrate** permission: Project → Export → Android → Permissions → tick **Vibrate**
 (already ticked in the included `export_presets.cfg`). Without it the game still runs, just without buzzes.
 
-### 3.4 Release build for Google Play (later)
+### 3.4 Release build for Google Play (.aab)
 
-1. Create an upload keystore (keep it **outside git** and back it up — losing it is painful):
+There are two Android presets:
+
+| Preset | Makes | Use it for |
+|---|---|---|
+| **Android** | `build/glowmend-debug.apk` | Testing on your phone. Always shows Google's test ads; the Shop grants test purchases. |
+| **Android Play Store (AAB)** | `build/glowmend-release.aab` | Uploading to Google Play. Real ads, real Google Play purchases. |
+
+1. **Create an upload key** once, and back it up somewhere safe (losing it means you can't update the app without asking Google to reset it):
    ```bash
    keytool -genkeypair -v -keystore ~/keys/glowmend-upload.keystore -alias glowmend \
      -keyalg RSA -keysize 2048 -validity 10000
    ```
-2. Android preset → *Keystore → Release / Release User / Release Password*.
-3. Project → **Install Android Build Template**, then in the preset turn on **Gradle Build → Use Gradle Build** and set **Export Format: AAB**.
-4. Bump *Version → Code* for every upload. Check the target API level Google Play currently requires in Play Console.
-5. In Play Console, opt into **Play App Signing**, fill in **Data safety** (you collect analytics and show ads) and add a **privacy policy URL**.
+2. Project → Export → **Android Play Store (AAB)** → *Keystore*: set **Release** to `~/keys/glowmend-upload.keystore`, **Release User** to `glowmend`, and **Release Password** to the password you chose. (Godot keeps passwords in `.godot/export_credentials.cfg`, which git ignores.)
+3. Click **Export Project**, untick **Export With Debug**, save as `build/glowmend-release.aab`.
+4. For every later upload, raise *Version → Code* by 1 (2, 3, …) and set *Version → Name* (1.0.1 …) in **both** presets and in Project Settings → Application → Config → Version (the number shown in Settings).
+5. The Android build template targets API 36, which Google Play requires for new apps.
+
+In Play Console:
+
+- Opt in to **Play App Signing** (default for new apps) and upload the `.aab` to **Internal testing** first.
+- **App content → Privacy policy:** `https://claude.ai/artifact/VXVpbw7yKv5dZgGsv876Ji#privacy-policy` (the page must be shared publicly first).
+- **App content → Ads:** Yes, the app contains ads.
+- **App content → Target audience:** choose honestly. If you include children under 13, the app must follow the Families policy (the game already requests child-directed, G-rated ads).
+- **Data safety:** the game itself stores progress only on the phone and has no analytics. The AdMob SDK collects *device or other IDs* (advertising ID), *approximate location* (from IP), *app interactions* and *crash logs / diagnostics*, shared with Google for advertising and fraud prevention, encrypted in transit. Google Play Billing handles purchases (*purchase history*). No data can be deleted on request through you beyond Reset Progress, because none is stored on your side.
+- **Monetize → In-app products:** create the six products from section 4b with exactly those IDs, then test them from the Internal testing track.
 
 ---
 
@@ -120,13 +135,14 @@ simulated so you can test reward flows (`SIMULATE_ADS_ON_DESKTOP`).
    - **Rewarded**, named `glowmend_rewarded`. One unit covers every optional video: hints, +8 light
      when you run out, doubling level coins and daily gifts, and free Shop coins.
    - **Interstitial**, named `glowmend_between_levels`. Shown at most once every 3 finished levels
-     (never in the first 3 levels), and on every second "Try Again" after running out of light.
+     and at least 3 minutes apart (never in the first 6 levels).
      Buying **Remove Ads** turns these off for good.
    Copy both **ad unit IDs** (`ca-app-pub-…/…`).
 3. **Install the plugin** in Godot: **AssetLib** tab (top) → search **"AdMob"** by *Poing Studios* → Download → Install.
    Then Project → Project Settings → **Plugins** → enable it.
    If it can't fetch the Android libraries: Project → Tools → **AdMob Manager → Android → Download & Install**.
 4. Project → Project Settings → General → **Admob → General**: tick *Android → Enabled* and paste your **App ID**.
+   (Already set: `ca-app-pub-3102383147900860~8118862156`.)
 5. Project → **Install Android Build Template**, and in the Android preset turn on **Use Gradle Build**.
 6. Open `config/service_config.gd` and paste your IDs into `ANDROID_REWARDED_UNIT` and
    `ANDROID_INTERSTITIAL_UNIT`.

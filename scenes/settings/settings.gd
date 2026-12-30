@@ -94,6 +94,10 @@ func _build_ui() -> void:
 	links.add_child(_link_row("Help & Support", func() -> void:
 		OS.shell_open("mailto:%s?subject=Glowmend%%20help%%20(%s)" % [ServiceConfig.SUPPORT_EMAIL, GameState.player_id])))
 	links.add_child(_link_row("Privacy Policy", func() -> void: OS.shell_open(ServiceConfig.PRIVACY_URL)))
+	# Players in the EEA, UK and Switzerland must be able to change their ad
+	# consent at any time; Google says when this applies.
+	if Ads.privacy_options_required():
+		links.add_child(_link_row("Privacy Choices (ads)", Ads.show_privacy_options))
 	links.add_child(_link_row("Terms of Service", func() -> void: OS.shell_open(ServiceConfig.TERMS_URL)))
 	col.add_child(links.get_parent())
 

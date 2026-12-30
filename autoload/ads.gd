@@ -18,6 +18,9 @@ signal rewarded_finished(placement: String, earned: bool)
 signal interstitial_closed
 
 const RETRY_SECONDS := 30.0
+# Values of the plugin's ConsentInformation enums.
+const CONSENT_REQUIRED := 2
+const PRIVACY_OPTIONS_REQUIRED := 2
 
 var _available := false
 var _rewarded: Object = null
@@ -116,7 +119,7 @@ func load_interstitial() -> void:
 		get_tree().create_timer(RETRY_SECONDS).timeout.connect(load_interstitial))
 	var ios := OS.get_name() == "iOS"
 	var unit := ServiceConfig.IOS_INTERSTITIAL_UNIT if ios else ServiceConfig.ANDROID_INTERSTITIAL_UNIT
-	if ServiceConfig.USE_TEST_ADS:
+	if _test_ads():
 		unit = ServiceConfig.IOS_INTERSTITIAL_TEST if ios else ServiceConfig.ANDROID_INTERSTITIAL_TEST
 	loader.call("load", unit, request, callback)
 
@@ -152,31 +155,103 @@ func load_rewarded() -> void:
 
 # --- Internals ----------------------------------------------------------------
 
+## Start-up order Google requires: 1) ask the consent tool (UMP) whether
+## this player needs to answer a consent form (players in the EEA, the UK and
+## Switzerland do), show it if so, 2) then start the Mobile Ads SDK and load.
 func _init_backend() -> void:
 	if not ServiceConfig.ADS_ENABLED:
 		return
 	if not (OS.get_name() == "Android" or OS.get_name() == "iOS"):
 		return
-	var mobile_ads := _find("MobileAds")
-	if mobile_ads == null:
+	if _find("MobileAds") == null:
 		push_warning("GLOWMEND ads: AdMob plugin not installed; rewarded videos disabled.")
 		return
-	_apply_child_directed(mobile_ads)
+	_gather_consent()
+
+
+func _gather_consent() -> void:
+	var info := _consent_info()
+	var params := _new("ConsentRequestParameters")
+	if info == null or params == null:
+		_start_ads()
+		return
+	# Child-directed: the form isn't shown and Google serves only
+	# non-personalised, family-safe ads.
+	params.set("tag_for_under_age_of_consent", ServiceConfig.TAG_FOR_CHILD_DIRECTED_TREATMENT)
+	info.call("update", params, _on_consent_info_ok, _on_consent_info_failed)
+
+
+func _on_consent_info_ok() -> void:
+	var info := _consent_info()
+	var ump := _find("UserMessagingPlatform")
+	if info and ump and int(info.call("get_consent_status")) == CONSENT_REQUIRED \
+			and bool(info.call("get_is_consent_form_available")):
+		ump.call("load_consent_form", _on_consent_form_loaded, _on_consent_done)
+	else:
+		_start_ads()
+
+
+func _on_consent_info_failed(err: Variant) -> void:
+	# Offline or not set up in AdMob yet: still start; Google decides what it may serve.
+	push_warning("GLOWMEND ads: consent info update failed: %s" % str(err))
+	_start_ads()
+
+
+func _on_consent_form_loaded(form: Object) -> void:
+	form.call("show", _on_consent_done)
+
+
+func _on_consent_done(_err: Variant = null) -> void:
+	_start_ads()
+
+
+## The plugin's ConsentInformation object (a static var on its script).
+func _consent_info() -> Object:
+	var ump := _find("UserMessagingPlatform")
+	if ump == null:
+		return null
+	var info: Variant = ump.get("consent_information")
+	return info as Object if info is Object else null
+
+
+func _start_ads() -> void:
+	if _available:
+		return
+	var mobile_ads := _find("MobileAds")
+	if mobile_ads == null:
+		return
+	_apply_request_configuration(mobile_ads)
+	# Static functions on the plugin's script: call() works (has_method() doesn't).
 	mobile_ads.call("initialize")
 	_available = true
 	load_rewarded()
 	load_interstitial()
 
 
-func _apply_child_directed(mobile_ads: Object) -> void:
-	if not ServiceConfig.TAG_FOR_CHILD_DIRECTED_TREATMENT:
-		return
-	# Poing plugin: RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE == 1
+## True when the player must be able to change their consent later
+## (Settings shows "Privacy choices" then).
+func privacy_options_required() -> bool:
+	var info := _consent_info()
+	if info == null:
+		return false
+	return int(info.call("get_privacy_options_requirement_status")) == PRIVACY_OPTIONS_REQUIRED
+
+
+func show_privacy_options() -> void:
+	var ump := _find("UserMessagingPlatform")
+	if ump:
+		ump.call("show_privacy_options_form", _on_consent_done)
+
+
+func _apply_request_configuration(mobile_ads: Object) -> void:
 	var cfg := _new("RequestConfiguration")
-	if cfg and mobile_ads.has_method("set_request_configuration"):
-		cfg.set("tag_for_child_directed_treatment", 1)
-		cfg.set("max_ad_content_rating", "G")   # family-friendly ads only
-		mobile_ads.call("set_request_configuration", cfg)
+	if cfg == null:
+		return
+	if ServiceConfig.TAG_FOR_CHILD_DIRECTED_TREATMENT:
+		cfg.set("tag_for_child_directed_treatment", 1)   # TagForChildDirectedTreatment.TRUE
+		cfg.set("tag_for_under_age_of_consent", 1)       # TagForUnderAgeOfConsent.TRUE
+	cfg.set("max_ad_content_rating", "G")   # family-friendly ads only
+	mobile_ads.call("set_request_configuration", cfg)
 
 
 func _finish(earned: bool) -> void:
@@ -195,9 +270,15 @@ func _simulating() -> bool:
 		and not (OS.get_name() == "Android" or OS.get_name() == "iOS")
 
 
+## Google's test ads in debug builds (and whenever USE_TEST_ADS is on), your
+## real ad units in the release build you upload to Google Play.
+func _test_ads() -> bool:
+	return ServiceConfig.USE_TEST_ADS or OS.is_debug_build()
+
+
 func _rewarded_unit_id() -> String:
 	var ios := OS.get_name() == "iOS"
-	if ServiceConfig.USE_TEST_ADS:
+	if _test_ads():
 		return ServiceConfig.IOS_REWARDED_TEST if ios else ServiceConfig.ANDROID_REWARDED_TEST
 	return ServiceConfig.IOS_REWARDED_UNIT if ios else ServiceConfig.ANDROID_REWARDED_UNIT
 

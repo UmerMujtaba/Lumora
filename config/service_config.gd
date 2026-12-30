@@ -7,9 +7,11 @@ extends RefCounted
 
 # --- Ads (AdMob via the Poing Studios plugin) -----------------------------
 const ADS_ENABLED := true
-## Keep true until your real AdMob account is approved and you are building
-## a release. Google's test units never pay out and never risk your account.
-const USE_TEST_ADS := true
+## Debug builds (what you install with adb / one-click deploy) always use
+## Google's test ads, so you can never click your own live ads by mistake.
+## The release build (the .aab for Google Play) uses your real ad units below.
+## Set true only to force test ads in a release build too.
+const USE_TEST_ADS := false
 ## In the editor / on desktop there is no AdMob. When true, Ads.show_rewarded()
 ## pretends a video was watched so you can test reward flows.
 const SIMULATE_ADS_ON_DESKTOP := true
@@ -44,11 +46,11 @@ const SIMULATE_PURCHASES_ON_DESKTOP := true
 const TEST_PURCHASES_IN_DEBUG_APK := true
 
 # --- Links shown in Settings ----------------------------------------------------
-## TODO: replace with your own pages before publishing (Google Play requires a
-## privacy policy URL for apps with ads or purchases).
-const SUPPORT_EMAIL := "support@example.com"
-const PRIVACY_URL := "https://example.com/glowmend/privacy"
-const TERMS_URL := "https://example.com/glowmend/terms"
+## Google Play requires a public privacy policy link for apps with ads or
+## purchases; use PRIVACY_URL in Play Console → App content → Privacy policy.
+const SUPPORT_EMAIL := "umermujtaba16@gmail.com"
+const PRIVACY_URL := "https://claude.ai/artifact/VXVpbw7yKv5dZgGsv876Ji#privacy-policy"
+const TERMS_URL := "https://claude.ai/artifact/VXVpbw7yKv5dZgGsv876Ji#terms-of-use"
 
 # --- Analytics (Firebase via the godotx_firebase plugin) ------------------
 const ANALYTICS_ENABLED := true
