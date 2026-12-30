@@ -34,6 +34,7 @@ Ads="*res://autoload/ads.gd"
 Billing="*res://autoload/billing.gd"
 Router="*res://autoload/router.gd"
 Toast="*res://autoload/toast.gd"
+StoreShots="*res://autoload/store_shots.gd"
 
 [display]
 
