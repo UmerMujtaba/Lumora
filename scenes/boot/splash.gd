@@ -7,7 +7,7 @@ extends Node
 const HOME := "res://scenes/home/home.tscn"
 const ONBOARDING := "res://scenes/onboarding/onboarding.tscn"
 ## Long enough to see the logo, short enough not to wait.
-const MIN_SECONDS := 1.0
+const MIN_SECONDS := 0.7
 
 var _target := ""
 var _stage: Stage

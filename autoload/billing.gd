@@ -36,19 +36,35 @@ const RESPONSE_USER_CANCELED := 1
 const STATE_PURCHASED := 1
 const STATE_PENDING := 2
 
+# Unfetched product status codes (Play Billing 8+, UnfetchedProduct.StatusCode).
+const UNFETCHED_INVALID_ID := 1
+const UNFETCHED_NOT_FOUND := 2
+const UNFETCHED_NO_OFFER := 3
+
+const WAIT_SECONDS := 8.0     # how long a tap waits for Google Play to answer
+const QUERY_RETRIES := 5
+
 var _client: Object = null
 var _ready_to_buy := false
 var _prices := {}
 var _known := {}      # product IDs Google Play has confirmed exist
+var _unfetched := {}  # product ID -> status code Google Play gave for leaving it out
+var _query_code := -99        # response code of the last product query (-99: none yet)
+var _querying := false
+var _query_tries := 0
+var _connecting := false
 var _restoring := false   # the player pressed Restore and is waiting for an answer
 
 
 func _ready() -> void:
-	_init_backend.call_deferred()
+	# Connect after the splash, so start-up stays smooth.
+	get_tree().create_timer(1.5).timeout.connect(_init_backend)
 
 
+## True when buying can be tried. A dropped connection still counts: a tap
+## reconnects and waits, rather than leaving the price buttons greyed out.
 func is_available() -> bool:
-	return _ready_to_buy or _simulating()
+	return _client != null or _simulating() or _test_on_phone()
 
 
 ## The price to show: Google Play's localised price once known, else PKR.
@@ -60,6 +76,20 @@ func price(product_id: String) -> String:
 
 func owns_no_ads() -> bool:
 	return GameState.no_ads
+
+
+## Asks Google Play for prices and products again (the Shop calls this when
+## it opens, so products made live after the game started still show up).
+func refresh_products() -> void:
+	if _client == null:
+		return
+	if not _ready_to_buy:
+		_reconnect()
+		return
+	if _querying:
+		return
+	_querying = true
+	_client.call("query_product_details", PackedStringArray(PRODUCTS.keys()), _inapp_type())
 
 
 func buy(product_id: String) -> void:
@@ -77,13 +107,29 @@ func buy(product_id: String) -> void:
 		_grant(product_id)
 		purchase_finished.emit(product_id, true, "Test purchase (debug build): %s added" % PRODUCTS[product_id]["name"])
 		return
+	if _client == null:
+		purchase_finished.emit(product_id, false, "Purchases aren't available in this build.")
+		return
+	# Not connected (or the connection dropped): connect again and wait.
 	if not _ready_to_buy:
-		purchase_finished.emit(product_id, false, "Google Play isn't reachable. Check your connection and that the Play Store app is signed in.")
-		return
+		Toast.say("Connecting to Google Play...", "lavender", 1.5)
+		_reconnect()
+		await _wait_until(func() -> bool: return _ready_to_buy, WAIT_SECONDS)
+		if not _ready_to_buy:
+			purchase_finished.emit(product_id, false, "Google Play isn't reachable. Check your internet and that the Play Store app is signed in, then try again.")
+			return
+	# Google Play hasn't confirmed this item yet: ask again before giving up.
 	if not _known.has(product_id):
-		purchase_finished.emit(product_id, false, "This item isn't available from Google Play yet.")
-		push_warning("GLOWMEND billing: Google Play returned no details for '%s'. Create and activate it in Play Console, and install the game from a Play testing track." % product_id)
-		return
+		Toast.say("Checking with Google Play...", "lavender", 1.5)
+		_query_tries = 0
+		refresh_products()
+		await _wait_until(func() -> bool: return not _querying, WAIT_SECONDS)
+		_querying = false   # no answer in time: let the next tap ask again
+		if not _known.has(product_id):
+			var why := _why_missing(product_id)
+			push_warning("GLOWMEND billing: no details for '%s': %s (query code %d)" % [product_id, why, _query_code])
+			purchase_finished.emit(product_id, false, "This item isn't available right now (%s)." % why)
+			return
 	Analytics.log_event("purchase_start", {"product": product_id})
 	var result: Variant = _client.call("purchase", product_id)
 	if result is Dictionary and int(result.get("response_code", RESPONSE_OK)) != RESPONSE_OK:
@@ -117,15 +163,14 @@ func _init_backend() -> void:
 	if _client is Node:
 		add_child(_client as Node)
 	_hook("connected", _on_connected)
-	_hook("disconnected", func() -> void: _ready_to_buy = false)
-	_hook("connect_error", func(code: int, msg: String) -> void:
-		push_warning("GLOWMEND billing: connect error %d %s" % [code, msg]))
+	_hook("disconnected", _on_disconnected)
+	_hook("connect_error", _on_connect_error)
 	_hook("query_product_details_response", _on_product_details)
 	_hook("query_purchases_response", _on_purchases)
 	# The docs name this signal two ways; connect whichever exists.
 	_hook("on_purchase_updated", _on_purchases)
 	_hook("on_purchases_updated", _on_purchases)
-	_client.call("start_connection")
+	_reconnect()
 
 
 func _hook(sig: String, fn: Callable) -> void:
@@ -133,15 +178,50 @@ func _hook(sig: String, fn: Callable) -> void:
 		_client.connect(sig, fn)
 
 
+func _reconnect() -> void:
+	if _client == null or _connecting or _ready_to_buy:
+		return
+	_connecting = true
+	_client.call("start_connection")
+
+
 func _on_connected() -> void:
+	_connecting = false
 	_ready_to_buy = true
-	_client.call("query_product_details", PackedStringArray(PRODUCTS.keys()), _inapp_type())
+	_query_tries = 0
+	_querying = false
+	refresh_products()
 	_client.call("query_purchases", _inapp_type())
 
 
+func _on_disconnected() -> void:
+	_ready_to_buy = false
+	_connecting = false
+	# Google Play can drop the connection while the game is in the background.
+	get_tree().create_timer(3.0).timeout.connect(_reconnect)
+
+
+func _on_connect_error(code: int, msg: String) -> void:
+	_connecting = false
+	_ready_to_buy = false
+	push_warning("GLOWMEND billing: connect error %d %s" % [code, msg])
+
+
 func _on_product_details(response: Dictionary) -> void:
-	if int(response.get("response_code", -1)) != RESPONSE_OK:
+	_querying = false
+	_query_code = int(response.get("response_code", -1))
+	if _query_code != RESPONSE_OK:
+		push_warning("GLOWMEND billing: product query failed, code %d: %s" % [_query_code, response.get("debug_message", "")])
+		# Try again a few times, a little later each time.
+		_query_tries += 1
+		if _query_tries <= QUERY_RETRIES:
+			get_tree().create_timer(2.0 * _query_tries).timeout.connect(refresh_products)
 		return
+	for u in response.get("unfetched_products", []):
+		if u is Dictionary:
+			var uid := String((u as Dictionary).get("product_id", ""))
+			if uid != "":
+				_unfetched[uid] = int((u as Dictionary).get("status_code", 0))
 	for d in response.get("product_details", []):
 		var details: Dictionary = d
 		var id := String(details.get("product_id", ""))
@@ -157,6 +237,7 @@ func _on_product_details(response: Dictionary) -> void:
 			formatted = String(details.get("formatted_price", details.get("price", "")))
 		if id != "":
 			_known[id] = true
+			_unfetched.erase(id)
 		if id != "" and formatted != "":
 			_prices[id] = formatted
 	products_updated.emit()
@@ -240,6 +321,32 @@ func _inapp_type() -> int:
 	return 0
 
 
+## Google Play's reason for leaving a product out, in a few words. Shown in
+## the message so a failed purchase says what to fix.
+func _why_missing(product_id: String) -> String:
+	if _query_code == -99:
+		return "Google Play didn't answer"
+	if _query_code != RESPONSE_OK:
+		return "Google Play error %d" % _query_code
+	match int(_unfetched.get(product_id, -1)):
+		UNFETCHED_NOT_FOUND:
+			return "not found on Google Play"
+		UNFETCHED_NO_OFFER:
+			return "no price for this account or country"
+		UNFETCHED_INVALID_ID:
+			return "invalid product ID"
+		-1:
+			return "Google Play sent no details"
+	return "Google Play status %d" % int(_unfetched[product_id])
+
+
+func _wait_until(done: Callable, seconds: float) -> void:
+	var waited := 0.0
+	while waited < seconds and not bool(done.call()):
+		await get_tree().create_timer(0.2).timeout
+		waited += 0.2
+
+
 ## Debug build on a phone, before the products exist in Play Console.
 func _test_on_phone() -> bool:
 	return ServiceConfig.TEST_PURCHASES_IN_DEBUG_APK and OS.is_debug_build() and OS.get_name() == "Android"
@@ -255,9 +362,9 @@ func _explain(code: int) -> String:
 		3:
 			return "Google Play billing isn't available on this phone or account."
 		4:
-			return "This item isn't available from Google Play yet."
+			return "Google Play says this item isn't available for your account (code 4)."
 		5:
-			return "This item isn't set up in Google Play yet."
+			return "Google Play rejected the purchase request (code 5)."
 		7:
 			return "You already own this. Try Restore Purchases."
 	return "Google Play couldn't start the purchase (code %d)." % code

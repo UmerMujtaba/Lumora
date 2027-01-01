@@ -5,7 +5,7 @@ extends Node
 ## pillars; when every crystal is awake at once the portal opens.
 ##
 ## No fail state: Undo is free and unlimited. Stars are for skill:
-## reach the portal, do it within the move goal (the best route, plus spare moves, worked out
+## reach the portal, do it within the move goal (the best route, plus 2-4 spare moves, worked out
 ## by tools/level_tool.py), and find the hidden shard that only a clever beam
 ## reveals. Levels 1-3 teach with tips; after that there is no guidance unless
 ## the player asks for a hint.
@@ -1051,6 +1051,8 @@ func _show_intro() -> void:
 	col.add_child(_goal_row("star", "Finish in %d moves or fewer" % _goal, marks & 1 != 0, Palette.GOLD))
 	if _rules.shard.x >= 0:
 		col.add_child(_goal_row("coin", "Find the hidden coin", marks & 2 != 0, Palette.GOLD))
+		if _mode == "level":
+			col.add_child(_centered(UIKit.label("Stars are kept between tries.", 12, "MutedLabel")))
 	if _limited:
 		var lrow := UIKit.hbox(8)
 		lrow.alignment = BoxContainer.ALIGNMENT_CENTER

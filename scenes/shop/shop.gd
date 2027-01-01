@@ -33,6 +33,8 @@ func _ready() -> void:
 	GameState.changed.connect(_refresh_wallet)
 	Billing.products_updated.connect(_on_products_updated)
 	Billing.purchase_finished.connect(_on_purchase_finished)
+	# Ask Google Play again, so products made live after launch appear.
+	Billing.refresh_products()
 	Analytics.log_event("shop_view", {})
 
 

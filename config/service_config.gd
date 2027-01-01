@@ -48,7 +48,7 @@ const TEST_PURCHASES_IN_DEBUG_APK := true
 # --- Links shown in Settings ----------------------------------------------------
 ## Google Play requires a public privacy policy link for apps with ads or
 ## purchases; use PRIVACY_URL in Play Console → App content → Privacy policy.
-const SUPPORT_EMAIL := "umermujtaba16@gmail.com"
+const SUPPORT_EMAIL := "terniqsystems@yahoo.com"
 const PRIVACY_URL := "https://claude.ai/artifact/VXVpbw7yKv5dZgGsv876Ji#privacy-policy"
 const TERMS_URL := "https://claude.ai/artifact/VXVpbw7yKv5dZgGsv876Ji#terms-of-use"
 

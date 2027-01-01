@@ -143,6 +143,7 @@ var best_times := {}            # "world:level" -> seconds
 
 func _ready() -> void:
 	load_game()
+	_phone_default_quality()   # also covers a first install, which has no save yet
 	apply_render_settings.call_deferred()
 	if player_id == "":
 		# A short random ID for support requests (no personal data).
@@ -444,6 +445,13 @@ func set_quality(q: String) -> void:
 
 ## Screen-wide settings that follow graphics quality: anti-aliasing on High
 ## only, and on Low the 3D is drawn at 80% resolution (the UI stays sharp).
+## Phones start on Medium (no soft shadows or anti-aliasing): High was slow
+## on many mid-range phones. A quality picked in Settings is always kept.
+func _phone_default_quality() -> void:
+	if quality_auto and quality == "High" and (OS.get_name() == "Android" or OS.get_name() == "iOS"):
+		quality = "Medium"
+
+
 func apply_render_settings() -> void:
 	var root := get_tree().root
 	root.msaa_3d = Viewport.MSAA_2X if quality == "High" else Viewport.MSAA_DISABLED

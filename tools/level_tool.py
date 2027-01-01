@@ -972,15 +972,22 @@ def check(lv, index, world=1):
 # Move goal (the 2nd star). It starts from the longer of the best route and
 # the best route WITH the hidden coin, so all three stars can be earned in one
 # run, then adds spare moves that shrink as the worlds get harder.
-GOAL_SPARE = {1: (0.40, 4), 2: (0.33, 3), 3: (0.27, 3), 4: (0.22, 3), 5: (0.18, 3)}   # (share, at least)
+def spare_for(par, world, index):
+    """Spare moves over the best route, growing with the level's size: short
+    levels forgive 2 slips, medium 3, long ones 4. The first three levels of
+    World 1 teach the game, so they allow one more."""
+    spare = 2 if par <= 6 else 3 if par <= 12 else 4
+    if world == 1 and index < 3:
+        spare += 1
+    return spare
 
 
 def goal_for(info, world, index):
-    base = max(info["par"], info.get("shard_moves") or 0)
-    share, least = GOAL_SPARE.get(world, (0.2, 2))
-    if world == 1 and index < 3:
-        share, least = 0.5, 4          # the first, tutorial levels are the most forgiving
-    return base + max(least, math.ceil(base * share))
+    """The move goal is the best route plus a few spare moves. It no longer
+    includes the coin's detour: stars are kept between attempts, so the goal
+    star and the coin star can be won on different tries."""
+    par = info["par"]
+    return par + spare_for(par, world, index)
 
 
 def pick_exit(lv, index, world):

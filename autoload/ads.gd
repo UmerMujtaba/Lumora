@@ -31,9 +31,14 @@ var _interstitial: Object = null
 var _inter_loading := false
 
 
+## AdMob's start-up (and the consent check) is heavy on Android. Starting it
+## during the splash made the logo stutter, so it waits until the first
+## screen is showing. No ad is needed that early anyway.
+const START_DELAY := 3.0
+
+
 func _ready() -> void:
-	# Wait one frame so plugin autoloads (added after ours) exist.
-	_init_backend.call_deferred()
+	get_tree().create_timer(START_DELAY).timeout.connect(_init_backend)
 
 
 func is_available() -> bool:
